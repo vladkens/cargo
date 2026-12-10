@@ -45,6 +45,7 @@
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use std::io::IsTerminal;
 use std::{fmt::Display, io};
 
 mod error;
@@ -53,7 +54,7 @@ mod stdio;
 
 pub use error::Error;
 pub use secret::Secret;
-use stdio::stdin_stdout_to_console;
+use stdio::{console_available, stdin_stdout_to_console};
 
 /// Message sent by the credential helper on startup
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -300,7 +301,24 @@ pub fn read_token(
         eprintln!("please paste the token for {} below", registry.index_url);
     }
 
-    Ok(Secret::from(read_line().map_err(Box::new)?))
+    // The hidden input is read from the console, which a process may lack
+    // even with a terminal on stdin.
+    let token = if io::stdin().is_terminal() && console_available() {
+        read_hidden_line()
+    } else {
+        read_line()
+    };
+    Ok(Secret::from(token.map_err(Box::new)?))
+}
+
+/// Read a line of text from the terminal without echoing it.
+fn read_hidden_line() -> Result<String, io::Error> {
+    match rpassword::read_password() {
+        Ok(line) => Ok(line.trim().to_string()),
+        // Ctrl-D on an empty line, like the end of input in `read_line`.
+        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Ok(String::new()),
+        Err(e) => Err(e),
+    }
 }
 
 #[cfg(test)]

@@ -16,6 +16,11 @@ where
     Ok(f())
 }
 
+/// Whether the attached console / tty can be opened.
+pub fn console_available() -> bool {
+    File::open(imp::IN_DEVICE).is_ok()
+}
+
 enum Stdio {
     Stdin,
     Stdout,
