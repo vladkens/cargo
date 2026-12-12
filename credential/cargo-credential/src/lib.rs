@@ -43,6 +43,7 @@
 #![allow(clippy::print_stderr)]
 #![allow(clippy::print_stdout)]
 
+use std::io::IsTerminal;
 use std::{fmt::Display, io};
 
 use jiff::Timestamp;
@@ -52,7 +53,7 @@ mod error;
 mod secret;
 mod stdio;
 
-use stdio::stdin_stdout_to_console;
+use stdio::{read_hidden_line, stdin_stdout_to_console};
 
 pub use error::Error;
 pub use secret::Secret;
@@ -302,7 +303,12 @@ pub fn read_token(
         eprintln!("please paste the token for {} below", registry.index_url);
     }
 
-    Ok(Secret::from(read_line().map_err(Box::new)?))
+    let token = if io::stdin().is_terminal() {
+        read_hidden_line()
+    } else {
+        read_line()
+    };
+    Ok(Secret::from(token.map_err(Box::new)?))
 }
 
 #[cfg(test)]
